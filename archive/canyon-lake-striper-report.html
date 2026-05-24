@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Canyon Lake Striper Report — May 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,700;9..144,900&family=Crimson+Pro:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root {
+    --paper: #f1e8d6;
+    --paper-deep: #e8dcc4;
+    --ink: #1c1a17;
+    --ink-soft: #4a443a;
+    --water: #1f3d3d;
+    --water-light: #2d5757;
+    --bronze: #b8743a;
+    --bronze-deep: #8a4f24;
+    --rust: #a83a1f;
+    --forest: #2d4a2b;
+    --rule: #c9b896;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Crimson Pro', Georgia, serif;
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.55;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at top left, rgba(184, 116, 58, 0.06), transparent 50%),
+      radial-gradient(ellipse at bottom right, rgba(45, 74, 43, 0.08), transparent 50%),
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1  0 0 0 0 0.09  0 0 0 0 0.08  0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 48px 32px 64px;
+  }
+
+  /* Header */
+  .header {
+    border-top: 4px double var(--ink);
+    border-bottom: 1px solid var(--rule);
+    padding: 32px 0 24px;
+    margin-bottom: 32px;
+    position: relative;
+  }
+
+  .header::before {
+    content: "";
+    position: absolute;
+    top: -4px; left: 0; right: 0;
+    height: 1px;
+    background: var(--ink);
+    transform: translateY(7px);
+  }
+
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--bronze-deep);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .eyebrow::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--rule);
+  }
+
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: 'opsz' 144;
+    font-weight: 900;
+    font-size: clamp(48px, 7vw, 88px);
+    line-height: 0.92;
+    letter-spacing: -0.025em;
+    color: var(--water);
+    margin-bottom: 18px;
+  }
+
+  h1 em {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--bronze-deep);
+  }
+
+  .subhead {
+    font-family: 'Crimson Pro', serif;
+    font-style: italic;
+    font-size: 19px;
+    color: var(--ink-soft);
+    max-width: 640px;
+  }
+
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  /* Conditions strip */
+  .conditions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    border: 1px solid var(--ink);
+    background: var(--paper-deep);
+    margin-bottom: 32px;
+  }
+
+  .condition {
+    padding: 18px 20px;
+    border-right: 1px solid var(--rule);
+    position: relative;
+  }
+
+  .condition:last-child { border-right: none; }
+
+  .condition-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+  }
+
+  .condition-value {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 26px;
+    color: var(--water);
+    line-height: 1;
+  }
+
+  .condition-value span {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--ink-soft);
+    margin-left: 4px;
+  }
+
+  /* Map */
+  .map-wrap {
+    border: 1px solid var(--ink);
+    background: var(--paper-deep);
+    padding: 12px;
+    margin-bottom: 8px;
+    position: relative;
+  }
+
+  #map {
+    height: 520px;
+    width: 100%;
+    border: 1px solid var(--rule);
+    background: #cfd9d0;
+  }
+
+  .map-caption {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    text-align: center;
+    margin-bottom: 40px;
+    padding-top: 8px;
+  }
+
+  /* Section heading */
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 20px;
+    margin: 48px 0 20px;
+  }
+
+  .section-head h2 {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 36px;
+    letter-spacing: -0.01em;
+    color: var(--water);
+  }
+
+  .section-head .num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--bronze-deep);
+    letter-spacing: 0.1em;
+  }
+
+  .section-head .rule {
+    flex: 1;
+    height: 1px;
+    background: var(--rule);
+  }
+
+  /* Pin cards */
+  .pins {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--ink);
+  }
+
+  .pin {
+    background: var(--paper);
+    padding: 24px 22px;
+    position: relative;
+    transition: background 0.2s ease;
+  }
+
+  .pin:hover { background: var(--paper-deep); }
+
+  .pin-marker {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--bronze);
+    color: var(--paper);
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 0 var(--bronze-deep);
+  }
+
+  .pin.primary .pin-marker { background: var(--rust); box-shadow: 0 2px 0 #6b1f0e; }
+
+  .pin h3 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 22px;
+    line-height: 1.15;
+    color: var(--water);
+    margin-bottom: 6px;
+  }
+
+  .pin .coords {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--ink-soft);
+    margin-bottom: 12px;
+  }
+
+  .pin p {
+    font-size: 16px;
+    color: var(--ink);
+    line-height: 1.55;
+  }
+
+  .pin .tag {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--bronze-deep);
+    border: 1px solid var(--bronze);
+    padding: 3px 8px;
+    margin-top: 14px;
+    border-radius: 2px;
+  }
+
+  .pin.primary .tag {
+    color: var(--rust);
+    border-color: var(--rust);
+  }
+
+  /* Tactics */
+  .tactics {
+    background: var(--water);
+    color: var(--paper);
+    padding: 36px 32px;
+    margin-top: 48px;
+    position: relative;
+  }
+
+  .tactics::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 1px solid rgba(241, 232, 214, 0.25);
+    pointer-events: none;
+  }
+
+  .tactics h2 {
+    font-family: 'Fraunces', serif;
+    font-weight: 400;
+    font-style: italic;
+    font-size: 32px;
+    margin-bottom: 24px;
+    color: var(--paper);
+  }
+
+  .tactics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 28px;
+  }
+
+  .tactic-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--bronze);
+    margin-bottom: 8px;
+  }
+
+  .tactic-body {
+    font-size: 16px;
+    color: var(--paper);
+    line-height: 1.55;
+  }
+
+  /* Footer */
+  footer {
+    margin-top: 48px;
+    padding-top: 20px;
+    border-top: 1px solid var(--rule);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  /* Custom MapLibre popup */
+  .maplibregl-popup-content {
+    background: var(--paper);
+    border-radius: 0;
+    border: 1px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--water);
+    font-family: 'Crimson Pro', serif;
+    padding: 14px 16px;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .maplibregl-popup-content strong {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    color: var(--water);
+    display: block;
+    font-size: 16px;
+    margin-bottom: 4px;
+  }
+  .maplibregl-popup-tip { border-top-color: var(--ink) !important; }
+  .maplibregl-popup-close-button { color: var(--ink); font-size: 18px; padding: 4px 8px; }
+
+  /* Custom marker */
+  .marker-dot {
+    background: var(--bronze);
+    border: 2px solid var(--paper);
+    box-shadow: 0 0 0 1.5px var(--ink);
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--paper);
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 11px;
+  }
+  .marker-dot.primary { background: var(--rust); }
+  .marker-dot.zone {
+    background: rgba(168, 58, 31, 0.18);
+    border: 2px dashed var(--rust);
+    box-shadow: none;
+    width: 80px;
+    height: 80px;
+  }
+
+  /* Map wrapper relative for the expand button */
+  .map-wrap { position: relative; }
+
+  /* Custom expand button */
+  .expand-btn {
+    position: absolute;
+    top: 22px;
+    right: 22px;
+    z-index: 1000;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    box-shadow: 2px 2px 0 var(--water);
+    padding: 8px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--water);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.15s ease;
+  }
+  .expand-btn:hover { background: var(--paper-deep); }
+  .expand-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--water); }
+  .expand-btn .icon { font-size: 14px; line-height: 1; }
+
+  /* When fullscreen, give the map the paper background */
+  .map-wrap:fullscreen { background: var(--paper-deep); padding: 24px; }
+  .map-wrap:fullscreen #map { height: 100%; }
+
+  @media (max-width: 720px) {
+    .container { padding: 24px 16px 40px; }
+    .conditions { grid-template-columns: repeat(2, 1fr); }
+    .condition:nth-child(2) { border-right: none; }
+    .condition:nth-child(1), .condition:nth-child(2) { border-bottom: 1px solid var(--rule); }
+    #map { height: 380px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="eyebrow">
+      <span>Field Report №&nbsp;0428</span>
+      <span>Central Texas Hill Country</span>
+    </div>
+    <h1>Canyon Lake<br><em>Striper Bite</em></h1>
+    <p class="subhead">
+      Large schools running midlake between Party Cove and Potters Creek. A two-week look at the bite, the conditions, and where to put the boat.
+    </p>
+    <div class="meta-row">
+      <span>Compiled May 23, 2026</span>
+      <span>Source: TPWD Hill Country Reports</span>
+    </div>
+  </header>
+
+  <!-- Conditions -->
+  <section class="conditions">
+    <div class="condition">
+      <div class="condition-label">Water Temp</div>
+      <div class="condition-value">64<span>°F</span></div>
+    </div>
+    <div class="condition">
+      <div class="condition-label">Level vs Pool</div>
+      <div class="condition-value">−21.4<span>ft</span></div>
+    </div>
+    <div class="condition">
+      <div class="condition-label">Clarity</div>
+      <div class="condition-value">Normal<span>stain</span></div>
+    </div>
+    <div class="condition">
+      <div class="condition-label">Bite Status</div>
+      <div class="condition-value">Kicked off<span>schooling</span></div>
+    </div>
+  </section>
+
+  <!-- Map -->
+  <div class="map-wrap" id="mapWrap">
+    <button class="expand-btn" id="expandBtn" type="button" aria-label="Expand map">
+      <span class="icon">⤢</span><span>Expand</span>
+    </button>
+    <div id="map"></div>
+  </div>
+  <p class="map-caption">— Plate I · Striper Holding Zone, Canyon Lake Reservoir —</p>
+
+  <!-- Pins -->
+  <div class="section-head">
+    <span class="num">II</span>
+    <h2>Points of Interest</h2>
+    <span class="rule"></span>
+  </div>
+
+  <div class="pins">
+    <div class="pin primary">
+      <div class="pin-marker">★</div>
+      <h3>Midlake Hot Zone</h3>
+      <div class="coords">29.8965°N · 98.264°W</div>
+      <p>Primary action. Large schools holding here — drop live shad or shiners 12–45 ft. Watch electronics for bait balls; gulls working the surface are your tell.</p>
+      <span class="tag">Strike Zone</span>
+    </div>
+
+    <div class="pin">
+      <div class="pin-marker">1</div>
+      <h3>Potters Creek Park</h3>
+      <div class="coords">29.9067°N · 98.2639°W</div>
+      <p>North anchor of the bite zone. Boat ramp plus fishing pier. Best put-in if you're working the schools southbound toward Party Cove.</p>
+      <span class="tag">North Launch</span>
+    </div>
+
+    <div class="pin">
+      <div class="pin-marker">2</div>
+      <h3>Party Cove</h3>
+      <div class="coords">29.8859°N · 98.2644°W</div>
+      <p>South anchor of the corridor. Heads up — loud and busy on weekends. Fish early morning or weekdays for less boat traffic over the schools.</p>
+      <span class="tag">South Anchor</span>
+    </div>
+
+    <div class="pin">
+      <div class="pin-marker">3</div>
+      <h3>Cranes Mill Park</h3>
+      <div class="coords">29.8900°N · 98.2922°W</div>
+      <p>West-side boat ramp alternative if Potters Creek is crowded. Short run east puts you on the strike zone in under ten minutes.</p>
+      <span class="tag">West Launch</span>
+    </div>
+
+    <div class="pin">
+      <div class="pin-marker">4</div>
+      <h3>Boat Ramp 8</h3>
+      <div class="coords">29.8833°N · 98.2849°W</div>
+      <p>Quieter ramp near the dam end. Solid catfish bycatch if the stripers go finicky after a front. Plastic swim baits have worked here.</p>
+      <span class="tag">Backup Access</span>
+    </div>
+  </div>
+
+  <!-- Tactics -->
+  <section class="tactics">
+    <h2>The Approach</h2>
+    <div class="tactics-grid">
+      <div>
+        <div class="tactic-label">Bait</div>
+        <div class="tactic-body">Live shad &amp; shiners. Stripers have been finicky after small fronts — live presentations outperforming artificials.</div>
+      </div>
+      <div>
+        <div class="tactic-label">Depth</div>
+        <div class="tactic-body">12–45 ft. Start mid-column over the schools; drop deeper if the bait balls sink.</div>
+      </div>
+      <div>
+        <div class="tactic-label">Timing</div>
+        <div class="tactic-body">Early morning before boat traffic builds. Weekdays beat weekends — Party Cove gets noisy.</div>
+      </div>
+      <div>
+        <div class="tactic-label">Tells</div>
+        <div class="tactic-body">Surface-working gulls, bait balls on sonar, and slicks. Cup of coffee, eyes up.</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Neil Everette · Field Compilation</span>
+    <span>Tight Lines</span>
+  </footer>
+</div>
+
+<script>
+  // Canyon Lake center — NOTE: MapLibre uses [lng, lat] order
+  const center = [-98.2640, 29.8963];
+
+  const map = new maplibregl.Map({
+    container: 'map',
+    style: 'https://tiles.openfreemap.org/styles/liberty',
+    center: center,
+    zoom: 12.5,
+    attributionControl: { compact: true }
+  });
+
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+
+  const pins = [
+    { id: '★', cls: 'primary', lng: -98.264,   lat: 29.8965, title: 'Midlake Hot Zone',  body: 'Primary action. Live shad / shiners, 12–45 ft.' },
+    { id: '1', cls: '',        lng: -98.2639,  lat: 29.9067, title: 'Potters Creek Park', body: 'North launch + fishing pier.' },
+    { id: '2', cls: '',        lng: -98.2644,  lat: 29.8859, title: 'Party Cove',         body: 'South anchor. Loud on weekends.' },
+    { id: '3', cls: '',        lng: -98.2922,  lat: 29.8900, title: 'Cranes Mill Park',   body: 'West-side ramp alternative.' },
+    { id: '4', cls: '',        lng: -98.2849,  lat: 29.8833, title: 'Boat Ramp 8',        body: 'Quieter ramp near dam end.' }
+  ];
+
+  map.on('load', () => {
+    // Striper corridor line: Potters Creek → midlake → Party Cove
+    map.addSource('corridor', {
+      type: 'geojson',
+      data: {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [-98.2639, 29.9067],
+            [-98.2640, 29.8965],
+            [-98.2644, 29.8859]
+          ]
+        }
+      }
+    });
+    map.addLayer({
+      id: 'corridor-line',
+      type: 'line',
+      source: 'corridor',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#a83a1f',
+        'line-width': 4,
+        'line-opacity': 0.75,
+        'line-dasharray': [1.5, 1.5]
+      }
+    });
+
+    // Soft circle around the hot zone
+    map.addSource('hotzone', {
+      type: 'geojson',
+      data: {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Point', coordinates: [-98.2640, 29.8965] }
+      }
+    });
+    map.addLayer({
+      id: 'hotzone-fill',
+      type: 'circle',
+      source: 'hotzone',
+      paint: {
+        'circle-radius': 28,
+        'circle-color': '#a83a1f',
+        'circle-opacity': 0.15,
+        'circle-stroke-color': '#a83a1f',
+        'circle-stroke-width': 1.5
+      }
+    });
+
+    // Markers
+    pins.forEach(p => {
+      const el = document.createElement('div');
+      el.className = `marker-dot ${p.cls}`;
+      el.textContent = p.id;
+      new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setLngLat([p.lng, p.lat])
+        .setPopup(new maplibregl.Popup({ offset: 18, closeButton: true })
+          .setHTML(`<strong>${p.title}</strong>${p.body}`))
+        .addTo(map);
+    });
+
+    // Fit to the relevant bounds
+    map.fitBounds([[-98.300, 29.879], [-98.255, 29.915]], { padding: 50, duration: 0 });
+  });
+
+  // Fullscreen toggle using native API
+  const mapWrap = document.getElementById('mapWrap');
+  const expandBtn = document.getElementById('expandBtn');
+  const expandLabel = expandBtn.querySelector('span:last-child');
+
+  expandBtn.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      (mapWrap.requestFullscreen?.() || mapWrap.webkitRequestFullscreen?.())?.catch?.(() => {});
+    } else {
+      (document.exitFullscreen?.() || document.webkitExitFullscreen?.())?.catch?.(() => {});
+    }
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    const isFs = !!document.fullscreenElement;
+    expandLabel.textContent = isFs ? 'Exit' : 'Expand';
+    expandBtn.querySelector('.icon').textContent = isFs ? '⤡' : '⤢';
+    setTimeout(() => map.resize(), 120);
+  });
+</script>
+</body>
+</html>

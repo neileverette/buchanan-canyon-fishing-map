@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canyon Lake Striper Map</title>
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&f[]=zodiak@400,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <style>
+    :root,[data-theme="light"]{
+      --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);
+      --text-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+      --text-lg: clamp(1.125rem, 1rem + 0.75vw, 1.5rem);
+      --text-xl: clamp(1.5rem, 1.2rem + 1.25vw, 2.25rem);
+      --space-2:.5rem; --space-3:.75rem; --space-4:1rem; --space-6:1.5rem; --space-8:2rem; --space-12:3rem;
+      --color-bg:#f7f6f2; --color-surface:#f9f8f5; --color-surface-2:#fbfbf9; --color-border:#d4d1ca;
+      --color-text:#28251d; --color-text-muted:#66645f; --color-primary:#01696f; --color-accent:#0b7f86; --color-hot:#d97706;
+      --radius-md:.75rem; --radius-lg:1rem; --shadow-md:0 10px 30px rgba(20,20,20,.08);
+      --font-body:'Satoshi', sans-serif; --font-display:'Zodiak', serif;
+    }
+    [data-theme="dark"]{
+      --color-bg:#171614; --color-surface:#1c1b19; --color-surface-2:#22211f; --color-border:#393836;
+      --color-text:#ece9e2; --color-text-muted:#a8a39a; --color-primary:#4f98a3; --color-accent:#63b7c0; --color-hot:#f0a53b;
+      --shadow-md:0 12px 36px rgba(0,0,0,.28);
+    }
+    *{box-sizing:border-box} body{margin:0;font-family:var(--font-body);font-size:var(--text-base);background:var(--color-bg);color:var(--color-text);line-height:1.55}
+    h1,h2,h3{font-family:var(--font-display);line-height:1.1;margin:0}
+    p{margin:0;max-width:72ch} a{color:var(--color-primary)}
+    .wrap{max-width:1200px;margin:0 auto;padding:var(--space-6)}
+    .top{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-4);margin-bottom:var(--space-6)}
+    .title p{color:var(--color-text-muted);margin-top:var(--space-3)}
+    .btn{border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);border-radius:999px;padding:.7rem .95rem;cursor:pointer;min-width:44px;min-height:44px}
+    .grid{display:grid;grid-template-columns:1.5fr .95fr;gap:var(--space-6)}
+    .panel{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-md)}
+    .map{padding:var(--space-4)}
+    .zone-label{background:rgba(249,248,245,.92);border:1px solid rgba(40,37,29,.22);border-radius:999px;box-shadow:0 8px 22px rgba(0,0,0,.16);color:#28251d;font-weight:800;font-size:.76rem;letter-spacing:.01em;padding:5px 9px;white-space:nowrap}
+    .zone-label.hot{background:rgba(217,119,6,.94);border-color:rgba(255,255,255,.66);color:#fff}
+    .zone-label.good{background:rgba(1,105,111,.92);border-color:rgba(255,255,255,.58);color:#fff}
+    .map-callout{background:rgba(249,248,245,.94);border:1px solid rgba(40,37,29,.22);border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.14);color:#28251d;font-size:.74rem;font-weight:800;line-height:1.15;padding:6px 8px;white-space:nowrap}
+    .map-callout.depth{background:rgba(31,111,135,.86);color:#fff;border-color:rgba(255,255,255,.5)}
+    .map-callout.structure{background:rgba(61,91,45,.9);color:#fff;border-color:rgba(255,255,255,.5)}
+    .map-callout.hazard{background:rgba(155,44,44,.94);color:#fff;border-color:rgba(255,255,255,.55)}
+    .hazard-icon{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#b91c1c;color:#fff;border:2px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.22);font-size:14px;font-weight:900}
+    .structure-icon{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#3d5b2d;color:#fff;border:2px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.2);font-size:13px;font-weight:900}
+    .leaflet-control-layers{border-radius:12px;border:1px solid var(--color-border);box-shadow:var(--shadow-md)}
+    .leaflet-control-layers-expanded{background:var(--color-surface);color:var(--color-text);font-family:var(--font-body);font-size:.86rem}
+    .leaflet-control-layers-separator{border-top-color:var(--color-border)}
+    .meta{padding:var(--space-4);display:grid;gap:var(--space-4)}
+    .legend{display:flex;flex-wrap:wrap;gap:var(--space-3);color:var(--color-text-muted);font-size:var(--text-sm)}
+    .dot{width:12px;height:12px;border-radius:50%;display:inline-block;margin-right:8px;vertical-align:middle}
+    .hot{background:var(--color-hot)} .good{background:var(--color-primary)} .access{background:#6b7280}
+    .cards{display:grid;gap:var(--space-3)}
+    .card{padding:var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-2)}
+    .card h3{font-size:1.1rem;margin-bottom:.35rem}
+    .pill{display:inline-block;padding:.28rem .55rem;border-radius:999px;background:rgba(1,105,111,.12);color:var(--color-primary);font-size:.8rem;font-weight:700;margin-bottom:.5rem}
+    .small{font-size:var(--text-sm);color:var(--color-text-muted)}
+    ul{margin:.4rem 0 0 1.1rem;padding:0}
+    svg{width:100%;height:auto;border-radius:14px;background:linear-gradient(180deg, rgba(99,183,192,.18), rgba(99,183,192,.08) 24%, rgba(0,0,0,0) 24%), linear-gradient(180deg, #a4d4d9 0%, #8dc4ca 34%, #72b0b7 100%)}
+    .footer{margin-top:var(--space-4);font-size:var(--text-sm);color:var(--color-text-muted)}
+    #map{background:#dbe9ea}
+    .leaflet-container{font-family:var(--font-body);background:#dbe9ea}
+    .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--color-surface);color:var(--color-text);border:1px solid var(--color-border)}
+    .custom-div-icon{background:transparent;border:none}
+    .spot-pin{width:16px;height:16px;border-radius:50%;border:2px solid white;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+    .spot-pin.hot{background:var(--color-hot)}
+    .spot-pin.good{background:var(--color-primary)}
+    .spot-pin.access{background:#6b7280;width:12px;height:12px}
+    @media (max-width: 900px){.grid{grid-template-columns:1fr}.wrap{padding:var(--space-4)}.top{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="title">
+        <h1>Canyon Lake striper map</h1>
+        <p>This is a practical fishing map highlighting the most consistently referenced striper zones: lower-lake humps and points near the dam, the Party Cove to dam corridor, Jacob's Creek/Comal Creek winter-spring holding water, and the upper Guadalupe river arm during the spawn run.</p>
+      </div>
+      <button class="btn" data-theme-toggle aria-label="Switch theme">◐</button>
+    </div>
+
+    <div class="grid">
+      <section class="panel map">
+        <div id="map" style="height:640px;border-radius:14px;overflow:hidden"></div>
+        <div class="footer">Pattern guide: start at the dam hump and lower-basin points at first light, then idle the Party Cove corridor for bait and arches. In late winter and spring, slide uplake into the river arm, Jacob's Creek, and Comal Creek when fish push into channels and shelves.</div>
+      </section>
+
+      <aside class="panel meta">
+        <div>
+          <h2>Priority spots</h2>
+          <div class="legend" style="margin-top:12px">
+            <span><span class="dot hot"></span>Highest-confidence striper zone</span>
+            <span><span class="dot good"></span>Consistent supporting zone</span>
+            <span><span class="dot access"></span>Useful access / launch</span>
+          </div>
+        </div>
+        <div class="cards">
+          <div class="card">
+            <div class="pill">1. Dam hump / lower basin</div>
+            <h3>Top summer starting point</h3>
+            <p class="small">Multiple sources point to schooling stripers on main-lake humps and points near the dam, especially in summer and early fall.</p>
+          </div>
+          <div class="card">
+            <div class="pill">2. Party Cove corridor</div>
+            <h3>Search zone, not just one waypoint</h3>
+            <p class="small">Treat this as a drift-and-graph corridor. Birds, bait, and suspended arcs matter more than one exact cast target.</p>
+          </div>
+          <div class="card">
+            <div class="pill">3. Jacob's Creek</div>
+            <h3>Cold-season and transition water</h3>
+            <p class="small">Deep holes and shelves in Jacob's Creek are repeatedly described as holding fish, including bigger stripers, from winter into early spring.</p>
+          </div>
+          <div class="card">
+            <div class="pill">4. Comal Creek / Comal Park</div>
+            <h3>Good blend of access and fish movement</h3>
+            <p class="small">Inside shoreline and nearby creek-channel water get mention both for access and for seasonal holding fish.</p>
+          </div>
+          <div class="card">
+            <div class="pill">5. Upper Guadalupe arm</div>
+            <h3>Spawn-run window</h3>
+            <p class="small">From roughly February through April, stripers and white bass are commonly concentrated in the river portion of the reservoir.</p>
+          </div>
+        </div>
+        <div class="card">
+          <h3>How to fish it</h3>
+          <ul>
+            <li>Idle and graph bait first; fish rarely stay glued to one waypoint.</li>
+            <li>Throw topwater when they bust; otherwise spoon, swimbait, or umbrella rig over 30-50 ft water.</li>
+            <li>On bluebird days, stay longer over humps and shelves instead of only chasing surface feeds.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <script>
+    (function(){const b=document.querySelector('[data-theme-toggle]');let d=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',d);b.textContent=d==='dark'?'☀':'◐';b.addEventListener('click',()=>{d=d==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',d);b.textContent=d==='dark'?'☀':'◐';});})();
+  </script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    const map = L.map('map', {zoomControl:true}).setView([29.87, -98.24], 12);
+    const baseMap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const fishingZonesLayer = L.layerGroup().addTo(map);
+    const depthLayer = L.layerGroup();
+    const structureLayer = L.layerGroup().addTo(map);
+    const hazardsLayer = L.layerGroup();
+    const hotSpotsLayer = L.layerGroup().addTo(map);
+
+    const spots = [
+      {name:'Dam hump / lower basin', type:'hot', coords:[29.871, -98.200], note:'Top summer and early-fall starting zone around lower-lake humps and points near the dam.'},
+      {name:'Party Cove corridor', type:'good', coords:[29.879, -98.216], note:'Main-lake search corridor for bait, birds, and suspended stripers.'},
+      {name:'Comal Creek / Comal Park', type:'good', coords:[29.892, -98.235], note:'Useful access with adjacent channel and point structure that can hold fish in winter-spring transitions.'},
+      {name:"Jacob's Creek", type:'good', coords:[29.907, -98.264], note:'Creek shelves and deeper holes are often mentioned as striper holding water.'},
+      {name:'Upper Guadalupe river arm', type:'hot', coords:[29.935, -98.335], note:'Key late-winter to spring run area when fish push up the river arm.'},
+      {name:'Comal Park access', type:'access', coords:[29.889, -98.228], note:'Popular access reference.'},
+      {name:"Jacob's Creek / Canyon Park access", type:'access', coords:[29.901, -98.275], note:"Access point for working Jacob's Creek water."},
+      {name:'Cranes Mill launch corridor', type:'access', coords:[29.928, -98.302], note:'Good launch for sliding uplake or back down into mid-lake structure.'}
+    ];
+
+    function icon(type){
+      return L.divIcon({className:'custom-div-icon', html:`<div class="spot-pin ${type}"></div>`, iconSize:[18,18], iconAnchor:[9,9]});
+    }
+
+    spots.forEach(s => {
+      L.marker(s.coords,{icon:icon(s.type)}).addTo(hotSpotsLayer)
+        .bindPopup(`<strong>${s.name}</strong><br>${s.note}`);
+    });
+
+    const corridor = L.polyline([
+      [29.872, -98.204],
+      [29.876, -98.210],
+      [29.880, -98.219],
+      [29.889, -98.235],
+      [29.902, -98.263],
+      [29.919, -98.297],
+      [29.935, -98.335]
+    ], {color:'#01696f', weight:4, opacity:0.7, dashArray:'8 8'}).addTo(hotSpotsLayer);
+    corridor.bindPopup('Seasonal search corridor from the lower basin up through the creeks and river arm.');
+
+    const fishZones = [
+      {
+        label:'1 Lower-basin hot zone',
+        className:'hot',
+        popup:'Highest-confidence starting area: dam-adjacent humps, points, and nearby open-water schooling activity.',
+        center:[29.874, -98.207],
+        points:[
+          [29.864, -98.214],
+          [29.868, -98.192],
+          [29.879, -98.194],
+          [29.887, -98.209],
+          [29.881, -98.229],
+          [29.870, -98.226]
+        ]
+      },
+      {
+        label:'2 Party Cove graphing lane',
+        className:'good',
+        popup:'Graph-and-drift lane. Work it as a corridor for bait, birds, suspended arcs, and roaming schools.',
+        center:[29.884, -98.222],
+        points:[
+          [29.873, -98.219],
+          [29.878, -98.207],
+          [29.889, -98.217],
+          [29.899, -98.235],
+          [29.893, -98.247],
+          [29.882, -98.234]
+        ]
+      },
+      {
+        label:'3 Comal / Jacob transition',
+        className:'good',
+        popup:'Creek-channel transition water: useful when fish slide from main-lake structure into deeper creek shelves.',
+        center:[29.900, -98.257],
+        points:[
+          [29.889, -98.239],
+          [29.901, -98.232],
+          [29.914, -98.260],
+          [29.906, -98.284],
+          [29.893, -98.276],
+          [29.884, -98.253]
+        ]
+      },
+      {
+        label:'4 Upper-river spawn run',
+        className:'hot',
+        popup:'Late-winter to spring attention zone when stripers and white bass push up the Guadalupe river arm.',
+        center:[29.932, -98.324],
+        points:[
+          [29.914, -98.306],
+          [29.926, -98.291],
+          [29.947, -98.322],
+          [29.946, -98.351],
+          [29.930, -98.349],
+          [29.918, -98.327]
+        ]
+      }
+    ];
+
+    fishZones.forEach(zone => {
+      const color = zone.className === 'hot' ? '#d97706' : '#01696f';
+      L.polygon(zone.points, {
+        color,
+        fillColor: color,
+        fillOpacity: zone.className === 'hot' ? 0.24 : 0.17,
+        opacity: 0.95,
+        weight: 3,
+        dashArray: zone.className === 'hot' ? null : '7 7'
+      }).addTo(fishingZonesLayer).bindPopup(zone.popup);
+
+      L.marker(zone.center, {
+        interactive:false,
+        icon:L.divIcon({
+          className:'',
+          html:`<div class="zone-label ${zone.className}">${zone.label}</div>`,
+          iconSize:null,
+          iconAnchor:[0, 14]
+        })
+      }).addTo(fishingZonesLayer);
+    });
+
+    const depthBands = [
+      {
+        label:'Deep basin 90–125+ ft',
+        center:[29.872, -98.209],
+        popup:'Approximate deep-water basin based on public depth-map patterns. Useful for summer striper search near humps, breaks, and suspended bait.',
+        color:'#123d5a',
+        opacity:0.22,
+        points:[
+          [29.858, -98.222],
+          [29.863, -98.196],
+          [29.884, -98.190],
+          [29.895, -98.212],
+          [29.888, -98.238],
+          [29.866, -98.239]
+        ]
+      },
+      {
+        label:'Mid-depth channel 40–90 ft',
+        center:[29.899, -98.259],
+        popup:'Approximate creek/channel transition band. Spend attention here when fish slide off banks and points into deeper nearby water.',
+        color:'#1f6f87',
+        opacity:0.18,
+        points:[
+          [29.881, -98.230],
+          [29.894, -98.219],
+          [29.918, -98.260],
+          [29.924, -98.294],
+          [29.904, -98.292],
+          [29.888, -98.252]
+        ]
+      },
+      {
+        label:'Upper arm 5–40 ft varies',
+        center:[29.935, -98.326],
+        popup:'Approximate upper-river/shallow-water band. Productive seasonally, but more sensitive to water level changes and exposed hazards.',
+        color:'#66a7ad',
+        opacity:0.18,
+        points:[
+          [29.914, -98.299],
+          [29.931, -98.286],
+          [29.955, -98.323],
+          [29.954, -98.357],
+          [29.927, -98.355],
+          [29.912, -98.322]
+        ]
+      }
+    ];
+
+    depthBands.forEach(band => {
+      L.polygon(band.points, {
+        color:band.color,
+        fillColor:band.color,
+        fillOpacity:band.opacity,
+        opacity:0.8,
+        weight:2
+      }).addTo(depthLayer).bindPopup(band.popup);
+      L.marker(band.center, {
+        interactive:false,
+        icon:L.divIcon({
+          className:'',
+          html:`<div class="map-callout depth">${band.label}</div>`,
+          iconSize:null,
+          iconAnchor:[0, 14]
+        })
+      }).addTo(depthLayer);
+    });
+
+    const structures = [
+      {name:'Rocky lower-third banks / cliffs', coords:[29.869, -98.201], label:'Rock / cliffs', note:'Lower-lake rocky banks, ledges, and cliffs can concentrate smallmouth and bait-oriented predators.'},
+      {name:'Main-lake points and humps', coords:[29.879, -98.218], label:'Humps + points', note:'Main-lake points and humps are core summer and early-fall striper structure.'},
+      {name:'Comal creek-channel edge', coords:[29.894, -98.239], label:'Creek edge', note:'Creek-channel edge and adjacent points for transition fish.'},
+      {name:'Jacob’s Creek shelves', coords:[29.906, -98.268], label:'Shelves', note:'Deep holes, shelf edges, and creek structure.'},
+      {name:'Upper river timber / vegetation', coords:[29.938, -98.334], label:'Timber / grass', note:'Upper-river flooded timber, laydowns, and vegetation are seasonal cover.'}
+    ];
+
+    function callout(text, type){
+      return L.divIcon({className:'', html:`<div class="map-callout ${type}">${text}</div>`, iconSize:null, iconAnchor:[0, 14]});
+    }
+
+    structures.forEach(s => {
+      L.marker(s.coords, {
+        icon:L.divIcon({className:'', html:'<div class="structure-icon">◆</div>', iconSize:[26,26], iconAnchor:[13,13]})
+      }).addTo(structureLayer).bindPopup(`<strong>${s.name}</strong><br>${s.note}`);
+      L.marker([s.coords[0] + 0.002, s.coords[1] + 0.002], {interactive:false, icon:callout(s.label, 'structure')}).addTo(structureLayer);
+    });
+
+    const hazards = [
+      {name:'Low-water / exposed-structure caution', coords:[29.934, -98.326], label:'Low-water caution', note:'Upper river and shallow flats can change quickly with drought and lake level; watch for exposed structure and timber.'},
+      {name:'Submerged timber caution', coords:[29.943, -98.342], label:'Timber hazard', note:'Flooded timber and laydowns are fishy, but they are also boat hazards, especially when water is low.'},
+      {name:'Dam / lower-basin traffic caution', coords:[29.866, -98.197], label:'Dam + traffic', note:'Lower basin can have boat traffic, wind exposure, and dam-area restrictions. Check posted signs and local rules.'},
+      {name:'Shallow coves and points caution', coords:[29.890, -98.250], label:'Shallow points', note:'Points and coves that fish well can also hide shallow rock or exposed shelves at lower pool.'}
+    ];
+
+    hazards.forEach(h => {
+      L.marker(h.coords, {
+        icon:L.divIcon({className:'', html:'<div class="hazard-icon">!</div>', iconSize:[28,28], iconAnchor:[14,14]})
+      }).addTo(hazardsLayer).bindPopup(`<strong>${h.name}</strong><br>${h.note}`);
+      L.marker([h.coords[0] + 0.002, h.coords[1] + 0.002], {interactive:false, icon:callout(h.label, 'hazard')}).addTo(hazardsLayer);
+    });
+
+    L.control.layers(
+      {'OpenStreetMap': baseMap},
+      {
+        'Fishing zones': fishingZonesLayer,
+        'Hot spots + route': hotSpotsLayer,
+        'Structure cues': structureLayer,
+        'Approx. depth bands': depthLayer,
+        'Hazards / cautions': hazardsLayer
+      },
+      {collapsed:false}
+    ).addTo(map);
+  </script>
+</body>
+</html>

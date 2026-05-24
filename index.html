@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hill Country striper map</title>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&f[]=zodiak@400,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/osmtogeojson@3.0.0-beta.5/osmtogeojson.js"></script>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root,[data-theme="light"]{
+    --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);
+    --text-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+    --text-lg: clamp(1.125rem, 1rem + 0.75vw, 1.5rem);
+    --text-xl: clamp(1.5rem, 1.2rem + 1.25vw, 2.25rem);
+    --space-2:.5rem; --space-3:.75rem; --space-4:1rem; --space-6:1.5rem; --space-8:2rem; --space-12:3rem;
+    --color-bg:#f7f6f2; --color-surface:#f9f8f5; --color-surface-2:#fbfbf9; --color-border:#d4d1ca;
+    --color-text:#28251d; --color-text-muted:#66645f; --color-primary:#01696f; --color-accent:#0b7f86; --color-hot:#d97706; --color-access:#6b7280; --color-hazard:#b91c1c;
+    --radius-md:.75rem; --radius-lg:1rem; --shadow-md:0 10px 30px rgba(20,20,20,.08);
+    --font-body:'Satoshi', sans-serif; --font-display:'Zodiak', serif;
+  }
+  [data-theme="dark"]{
+    --color-bg:#171614; --color-surface:#1c1b19; --color-surface-2:#22211f; --color-border:#393836;
+    --color-text:#ece9e2; --color-text-muted:#a8a39a; --color-primary:#4f98a3; --color-accent:#63b7c0; --color-hot:#f0a53b;
+    --shadow-md:0 12px 36px rgba(0,0,0,.28);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font-body);font-size:var(--text-base);background:var(--color-bg);color:var(--color-text);line-height:1.55}
+  h1,h2,h3{font-family:var(--font-display);line-height:1.1;margin:0}
+  p{margin:0;max-width:72ch} a{color:var(--color-primary)}
+  .wrap{max-width:1280px;margin:0 auto;padding:var(--space-6)}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-4);margin-bottom:var(--space-6)}
+  .title h1{font-size:var(--text-xl)}
+  .title p{color:var(--color-text-muted);margin-top:var(--space-3)}
+  .btn{border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);border-radius:999px;padding:.7rem .95rem;cursor:pointer;min-width:44px;min-height:44px;font-family:var(--font-body)}
+  .grid{display:grid;grid-template-columns:1fr;gap:var(--space-6)}
+  .spots-section{padding:var(--space-6)}
+  .spots-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;border-bottom:1px solid var(--color-border);padding-bottom:var(--space-3);margin-bottom:var(--space-4)}
+  .spots-head h2{font-size:var(--text-lg)}
+  .spots-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-3)}
+  @media (max-width: 1100px){.spots-grid{grid-template-columns:repeat(3,1fr)}}
+  @media (max-width: 800px){.spots-grid{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width: 540px){.spots-grid{grid-template-columns:1fr}}
+  .how-card{margin-top:var(--space-4)}
+  .panel{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-md)}
+  .map-panel{padding:var(--space-4)}
+  .leaflet-container{font-family:var(--font-body);background:#dbe9ea}
+  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--color-surface);color:var(--color-text);border:1px solid var(--color-border)}
+  .leaflet-popup-content{font-family:var(--font-body)}
+  .leaflet-popup-content strong{display:block;font-family:var(--font-display);font-size:1.05rem;color:var(--color-primary);margin-bottom:4px}
+  .leaflet-popup-content .pmeta{color:var(--color-text-muted);font-size:.8rem;margin-bottom:6px}
+  .leaflet-popup-content ul{margin:4px 0 0 16px;padding:0}
+  .leaflet-control-layers{border-radius:12px;border:1px solid var(--color-border);box-shadow:var(--shadow-md)}
+  .leaflet-control-layers-expanded{background:var(--color-surface);color:var(--color-text);font-family:var(--font-body);font-size:.86rem;padding:10px 12px}
+  .leaflet-control-layers-separator{border-top-color:var(--color-border)}
+  .footer-note{margin-top:var(--space-4);font-size:var(--text-sm);color:var(--color-text-muted)}
+
+  .zone-label{background:rgba(249,248,245,.92);border:1px solid rgba(40,37,29,.22);border-radius:999px;box-shadow:0 8px 22px rgba(0,0,0,.16);color:#28251d;font-weight:800;font-size:.76rem;letter-spacing:.01em;padding:5px 9px;white-space:nowrap;font-family:var(--font-body)}
+  .zone-label.hot{background:rgba(217,119,6,.94);border-color:rgba(255,255,255,.66);color:#fff}
+  .zone-label.good{background:rgba(1,105,111,.92);border-color:rgba(255,255,255,.58);color:#fff}
+  .map-callout{background:rgba(249,248,245,.94);border:1px solid rgba(40,37,29,.22);border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.14);color:#28251d;font-size:.74rem;font-weight:800;line-height:1.15;padding:6px 8px;white-space:nowrap;font-family:var(--font-body)}
+  .map-callout.depth{background:rgba(31,111,135,.86);color:#fff;border-color:rgba(255,255,255,.5)}
+  .map-callout.structure{background:rgba(61,91,45,.9);color:#fff;border-color:rgba(255,255,255,.5)}
+  .map-callout.hazard{background:rgba(155,44,44,.94);color:#fff;border-color:rgba(255,255,255,.55)}
+  .hazard-icon{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#b91c1c;color:#fff;border:2px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.22);font-size:14px;font-weight:900}
+  .structure-icon{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#3d5b2d;color:#fff;border:2px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.2);font-size:13px;font-weight:900}
+  .custom-div-icon{background:transparent;border:none}
+  .spot-pin{width:18px;height:18px;border-radius:50%;border:2px solid white;box-shadow:0 4px 12px rgba(0,0,0,.22);display:grid;place-items:center;color:#fff;font-size:10px;font-weight:800;font-family:var(--font-body)}
+  .spot-pin.hot{background:var(--color-hot)}
+  .spot-pin.good{background:var(--color-primary)}
+  .spot-pin.access{background:#6b7280;width:14px;height:14px;font-size:0}
+  .spot-pin.pulse{animation:pulse 1.8s infinite}
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(217,119,6,.5); }
+    70%  { box-shadow: 0 0 0 14px rgba(217,119,6,0); }
+    100% { box-shadow: 0 0 0 0 rgba(217,119,6,0); }
+  }
+  .ramp-pin{display:grid;place-items:center;width:18px;height:18px;border-radius:5px;background:#0b7f86;color:#fff;border:2px solid #fff;font-size:10px;font-weight:800;box-shadow:0 4px 12px rgba(0,0,0,.2);font-family:var(--font-body)}
+
+  .legend{display:flex;flex-wrap:wrap;gap:var(--space-3);color:var(--color-text-muted);font-size:var(--text-sm);margin-top:12px}
+  .dot{width:12px;height:12px;border-radius:50%;display:inline-block;margin-right:8px;vertical-align:middle}
+  .hot{background:var(--color-hot)} .good{background:var(--color-primary)} .access{background:#6b7280}
+  .cards{display:grid;gap:var(--space-3)}
+  .card{padding:var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-2);cursor:pointer;transition:transform .12s ease, border-color .12s ease, box-shadow .12s ease}
+  .card:hover{transform:translateY(-1px);border-color:#b8c8e0;box-shadow:0 6px 18px rgba(20,40,80,.08)}
+  .card.active{border-color:var(--color-primary);box-shadow:0 8px 22px rgba(1,105,111,.14)}
+  .card h3{font-size:1.1rem;margin-bottom:.35rem}
+  .pill{display:inline-block;padding:.28rem .55rem;border-radius:999px;background:rgba(1,105,111,.12);color:var(--color-primary);font-size:.8rem;font-weight:700;margin-bottom:.5rem}
+  .pill.hot{background:rgba(217,119,6,.14);color:var(--color-hot)}
+  .pill.access{background:rgba(107,114,128,.16);color:#4b5563}
+  .small{font-size:var(--text-sm);color:var(--color-text-muted)}
+  ul{margin:.4rem 0 0 1.1rem;padding:0}
+  .conditions-row{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-3);margin-top:var(--space-3)}
+  .cond{padding:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-2)}
+  .cond-label{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted);margin-bottom:4px}
+  .cond-value{font-family:var(--font-display);font-size:1.2rem;color:var(--color-text)}
+  .cond-value span{font-size:.78rem;color:var(--color-text-muted);margin-left:3px;font-family:var(--font-body)}
+  @media (max-width: 1000px){.wrap{padding:var(--space-4)}.top{flex-direction:column}.conditions-row{grid-template-columns:repeat(2,1fr)}}
+
+  /* Lake switcher */
+  .lake-switch{position:relative;display:inline-block;margin-left:.4rem;vertical-align:baseline}
+  .lake-trigger{display:inline-flex;align-items:center;gap:.4rem;background:transparent;border:0;font-family:var(--font-display);font-size:var(--text-xl);color:var(--color-text);cursor:pointer;padding:0;line-height:1}
+  .lake-trigger .caret{font-size:.7em;color:var(--color-primary);transition:transform .2s ease}
+  .lake-trigger[aria-expanded="true"] .caret{transform:rotate(180deg)}
+  .lake-menu{position:absolute;top:calc(100% + 8px);left:0;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-md);box-shadow:var(--shadow-md);min-width:240px;padding:.4rem;z-index:50;display:flex;flex-direction:column;gap:.2rem}
+  .lake-option{background:transparent;border:0;border-radius:.5rem;padding:.7rem .8rem;text-align:left;cursor:pointer;font-family:var(--font-body);color:var(--color-text);display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+  .lake-option:hover{background:var(--color-surface-2)}
+  .lake-option.active{background:rgba(1,105,111,.1);color:var(--color-primary);font-weight:700}
+  .lake-option .meta{font-size:.72rem;color:var(--color-text-muted);font-weight:400}
+
+  /* Fishing report */
+  .report{margin-top:var(--space-6);padding:var(--space-6) var(--space-8)}
+  .report-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;border-bottom:1px solid var(--color-border);padding-bottom:var(--space-3);margin-bottom:var(--space-4)}
+  .report-head h2{font-size:var(--text-lg)}
+  .report-head .stamp{font-family:var(--font-body);font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--color-text-muted)}
+  .report-intro{color:var(--color-text-muted);margin-bottom:var(--space-6);max-width:80ch}
+  .species-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-4)}
+  @media (max-width: 900px){.species-grid{grid-template-columns:1fr}.report{padding:var(--space-4)}}
+  .species{padding:var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-2)}
+  .species-head{display:flex;align-items:center;gap:.6rem;margin-bottom:var(--space-3)}
+  .species-badge{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;font-family:var(--font-display);font-weight:700;color:#fff;font-size:.95rem}
+  .species-badge.striper{background:var(--color-hot)}
+  .species-badge.white{background:var(--color-primary)}
+  .species-badge.large{background:#3d5b2d}
+  .species-badge.cat{background:#6b4f2a}
+  .species h3{font-size:1.1rem}
+  .species p{font-size:var(--text-sm);color:var(--color-text);margin-top:.55rem}
+  .species p + p{margin-top:.55rem;padding-top:.55rem;border-top:1px dashed var(--color-border)}
+  .overall{margin-top:var(--space-4);padding:var(--space-4);border:1px dashed var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-2)}
+  .overall h3{font-size:1.05rem;margin-bottom:.4rem}
+  .overall p{font-size:var(--text-sm);color:var(--color-text-muted);margin-top:.4rem}
+  .cite{color:var(--color-text-muted);font-size:.72rem;margin-left:.18rem}
+  .refresh-btn{display:inline-flex;align-items:center;gap:.45rem;background:var(--color-primary);color:#fff;border:0;border-radius:999px;padding:.55rem 1rem;font-family:var(--font-body);font-size:.85rem;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(1,105,111,.22)}
+  .refresh-btn:hover{filter:brightness(1.05)}
+  .refresh-btn .arrow{display:inline-block;transition:transform .25s ease}
+  .refresh-btn:hover .arrow{transform:translateX(2px)}
+  .modal-overlay{position:fixed;inset:0;background:rgba(20,18,14,.55);display:grid;place-items:center;z-index:9999;padding:var(--space-4);backdrop-filter:blur(4px)}
+  .modal{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:0 30px 80px rgba(0,0,0,.35);max-width:680px;width:100%;max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
+  .modal-head{padding:var(--space-4) var(--space-6);border-bottom:1px solid var(--color-border);display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-4)}
+  .modal-head h3{font-family:var(--font-display);font-size:1.25rem;color:var(--color-text)}
+  .modal-close{background:transparent;border:0;color:var(--color-text-muted);font-size:1.5rem;cursor:pointer;line-height:1;padding:0 .25rem}
+  .modal-body{padding:var(--space-4) var(--space-6);overflow-y:auto}
+  .modal-body p{color:var(--color-text-muted);font-size:var(--text-sm);margin-bottom:var(--space-3)}
+  .prompt-box{background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:var(--space-3);font-family:'JetBrains Mono', ui-monospace, monospace;font-size:.78rem;line-height:1.5;color:var(--color-text);white-space:pre-wrap;max-height:34vh;overflow-y:auto}
+  .modal-actions{display:flex;gap:.6rem;flex-wrap:wrap;padding:var(--space-4) var(--space-6);border-top:1px solid var(--color-border);background:var(--color-surface-2)}
+  .action-btn{border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);border-radius:999px;padding:.55rem .95rem;font-family:var(--font-body);font-size:.82rem;font-weight:600;cursor:pointer}
+  .action-btn.primary{background:var(--color-primary);color:#fff;border-color:var(--color-primary)}
+  .action-btn.primary:hover{filter:brightness(1.05)}
+  .ok-flag{color:var(--color-primary);font-size:.78rem;margin-left:.4rem;font-weight:600}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ─────────────────────────────────────────────────────────────────
+// LAKE CONFIGS
+// ─────────────────────────────────────────────────────────────────
+
+const LAKES = {
+  canyon: {
+    key: 'canyon',
+    name: 'Canyon Lake',
+    region: 'Comal County · Central Texas',
+    blurb: "A merged field map highlighting the most consistently referenced striper zones: lower-lake humps and points near the dam, the Party Cove → dam corridor, Jacob's Creek/Comal Creek winter–spring holding water, and the upper Guadalupe river arm during the spawn run.",
+    center: [29.895, -98.255],
+    zoom: 12,
+    conditions: [
+      { label:'Water temp',    value:'64–72', unit:'°F' },
+      { label:'Level vs pool', value:'−21.4', unit:'ft' },
+      { label:'Clarity',       value:'Normal', unit:'stain' },
+      { label:'Bite',          value:'Kicked off', unit:'schooling' },
+    ],
+    hotspots: [
+      { id:'1', name:'Dam hump / lower basin',   type:'hot',  coords:[29.871, -98.200], pill:'1. Dam hump / lower basin', title:'Top summer starting point',          note:'Schooling stripers on main-lake humps and points near the dam, especially summer and early fall.', depth:'60–90 ft', tag:'Summer / fall' },
+      { id:'2', name:'Party Cove corridor',      type:'good', coords:[29.879, -98.216], pill:'2. Party Cove corridor',     title:'Search zone, not just one waypoint', note:'Drift-and-graph corridor. Birds, bait, and suspended arcs matter more than one cast target.',      depth:'8–55 ft',  tag:'Dawn topwater' },
+      { id:'3', name:"Jacob's Creek",            type:'good', coords:[29.907, -98.264], pill:"3. Jacob's Creek",            title:'Cold-season and transition water',   note:'Deep holes and shelves repeatedly described as holding fish, including bigger stripers, winter–spring.', depth:'15–55 ft', tag:'Winter / spring' },
+      { id:'4', name:'Comal Creek / Comal Park', type:'good', coords:[29.892, -98.235], pill:'4. Comal Creek / Comal Park', title:'Good blend of access and movement',  note:'Inside shoreline and creek-channel water — both for access and seasonal holding fish.',            depth:'10–40 ft', tag:'Transition' },
+      { id:'5', name:'Upper Guadalupe arm',      type:'hot',  coords:[29.935, -98.335], pill:'5. Upper Guadalupe arm',     title:'Spawn-run window',                   note:'Feb–Apr stripers and white bass concentrated in the river portion of the reservoir.',              depth:'5–40 ft',  tag:'Spawn run' },
+      { id:'6', name:'Mid-lake hump (35 ft)',    type:'hot',  coords:[29.886, -98.246], pill:'6. Mid-lake hump',           title:'Slabs / spoons',                     note:'Submerged hump off old river channel. Slab straight down through marked bait balls mid-morning.',   depth:'35–45 ft', tag:'Slabs' },
+    ],
+    ramps: [
+      { id:'A', name:'Potters Creek Park', coords:[29.9078, -98.2625] },
+      { id:'B', name:'Comal Park',         coords:[29.8775, -98.2155] },
+      { id:'C', name:'Cranes Mill Park',   coords:[29.8888, -98.2900] },
+      { id:'D', name:'Canyon Park',        coords:[29.8745, -98.1985] },
+    ],
+    hazards: [
+      { name:'Low-water / exposed structure', coords:[29.934, -98.326], label:'Low-water caution', note:'Upper river and shallow flats can change quickly with drought and lake level.' },
+      { name:'Submerged timber',              coords:[29.943, -98.342], label:'Timber hazard',     note:'Flooded timber and laydowns are fishy — but also boat hazards.' },
+      { name:'Dam / lower-basin traffic',     coords:[29.866, -98.197], label:'Dam + traffic',     note:'Boat traffic, wind exposure, 50 ft idle zone enforced near the dam.' },
+      { name:'Shallow coves and points',      coords:[29.890, -98.250], label:'Shallow points',    note:'Productive points can hide shallow rock or exposed shelves at lower pool.' },
+    ],
+    structures: [
+      { name:'Rocky lower-third banks',     coords:[29.869, -98.201], label:'Rock / cliffs' },
+      { name:'Main-lake points and humps',  coords:[29.879, -98.218], label:'Humps + points' },
+      { name:'Comal creek-channel edge',    coords:[29.894, -98.239], label:'Creek edge' },
+      { name:"Jacob's Creek shelves",       coords:[29.906, -98.268], label:'Shelves' },
+      { name:'Upper-river timber / grass',  coords:[29.938, -98.334], label:'Timber / grass' },
+    ],
+    fishZones: [
+      { label:'1 Lower-basin hot zone',  className:'hot',  popup:'Highest-confidence starting area: dam-adjacent humps, points, and open-water schooling.', center:[29.874, -98.207],
+        points:[[29.864,-98.214],[29.868,-98.192],[29.879,-98.194],[29.887,-98.209],[29.881,-98.229],[29.870,-98.226]] },
+      { label:'2 Party Cove graphing lane', className:'good', popup:'Graph-and-drift lane. Bait, birds, suspended arcs, roaming schools.', center:[29.884, -98.222],
+        points:[[29.873,-98.219],[29.878,-98.207],[29.889,-98.217],[29.899,-98.235],[29.893,-98.247],[29.882,-98.234]] },
+      { label:'3 Comal / Jacob transition', className:'good', popup:'Creek-channel transition water: when fish slide off main-lake structure into deeper creek shelves.', center:[29.900, -98.257],
+        points:[[29.889,-98.239],[29.901,-98.232],[29.914,-98.260],[29.906,-98.284],[29.893,-98.276],[29.884,-98.253]] },
+      { label:'4 Upper-river spawn run',    className:'hot',  popup:'Late-winter to spring: stripers and white bass push up the Guadalupe river arm.', center:[29.932, -98.324],
+        points:[[29.914,-98.306],[29.926,-98.291],[29.947,-98.322],[29.946,-98.351],[29.930,-98.349],[29.918,-98.327]] },
+    ],
+    depthBands: [
+      { label:'Deep basin 90–125+ ft',     center:[29.872,-98.209], color:'#123d5a', opacity:0.22, popup:'Deep-water basin. Good for summer striper search near humps and suspended bait.',
+        points:[[29.858,-98.222],[29.863,-98.196],[29.884,-98.190],[29.895,-98.212],[29.888,-98.238],[29.866,-98.239]] },
+      { label:'Mid-depth channel 40–90 ft', center:[29.899,-98.259], color:'#1f6f87', opacity:0.18, popup:'Creek/channel transition band. Productive when fish slide off banks and points.',
+        points:[[29.881,-98.230],[29.894,-98.219],[29.918,-98.260],[29.924,-98.294],[29.904,-98.292],[29.888,-98.252]] },
+      { label:'Upper arm 5–40 ft varies',   center:[29.935,-98.326], color:'#66a7ad', opacity:0.18, popup:'Upper river / shallow band. Seasonally productive but sensitive to water level.',
+        points:[[29.914,-98.299],[29.931,-98.286],[29.955,-98.323],[29.954,-98.357],[29.927,-98.355],[29.912,-98.322]] },
+    ],
+    corridor: [[29.872,-98.204],[29.876,-98.210],[29.880,-98.219],[29.889,-98.235],[29.902,-98.263],[29.919,-98.297],[29.935,-98.335]],
+    patternGuide: "Pattern guide: start at the dam hump and lower-basin points at first light, then idle the Party Cove corridor for bait and arches. In late winter and spring, slide uplake into the river arm, Jacob's Creek, and Comal Creek when fish push into channels and shelves.",
+    report: {
+      window: 'Last two weeks · Compiled May 23, 2026',
+      intro: 'Striped bass, white bass, and largemouth bass have all been active on Canyon Lake over the last two weeks, with stable early-summer structure patterns and strong low-light feeding windows.',
+      species: [
+        { badge:'striper', name:'Striped bass', paras:[
+          'Repeatable early-morning bite on main-lake humps and points in the lower basin near the dam; guides report strong action on mixed schools of stripers and white bass.',
+          'Most fish coming from 25–45 ft over deeper channels — vertical jigging spoons, small swimbaits, and umbrella rigs through suspended bait.',
+          'As the sun climbs, fish slide deeper and spread along structure. Electronics and willingness to move spot-to-spot keep you on active groups.',
+        ]},
+        { badge:'white', name:'White bass', paras:[
+          'Mixed with stripers on the same lower-basin humps and points — frequent double- and triple-ups when schools are found.',
+          'Some fish still pushing into the upper Guadalupe arm and major creek arms on mild inflow, but the most consistent numbers are now on main-lake structure.',
+          'Small spoons, grubs, and shad-imitating swimbaits worked through the upper half of the column — especially with birds or surface activity marking the school.',
+        ]},
+        { badge:'large', name:'Largemouth bass', paras:[
+          'Better than average over the past couple weeks — fish using early-summer structure and remaining shallow cover depending on light and wind.',
+          'Secondary points, rock transitions, and shoreline cover with weightless worms, Texas rigs, crankbaits, and jerkbaits — especially low light.',
+          'Midday: slow down on deeper breaks and offshore structure where bass set up around bait and subtle depth changes.',
+        ]},
+      ],
+      overall: [
+        'Steady conditions with strong, repeatable early feeding windows, moderate water temperatures, and relatively stable water levels — all supporting a reliable structure bite rather than a pure shallow bite.',
+        'Guide booking pages continue to emphasize striped bass, white bass, and largemouth bass as primary targets right now, reflecting confidence in consistent opportunities for each species.',
+      ],
+    },
+  },
+
+  buchanan: {
+    key: 'buchanan',
+    name: 'Lake Buchanan',
+    region: 'Burnet & Llano Counties · Highland Lakes',
+    blurb: "Highland Lakes anchor at the top of the chain — white bass run up the Colorado River arm in late winter and spring, striped bass roam the deeper basin near the dam, and big blue and channel catfish hold along the river channel. Largemouth and Guadalupe bass work the rocky points and creek mouths.",
+    center: [30.830, -98.420],
+    zoom: 11,
+    conditions: [
+      { label:'Water temp',    value:'66–74', unit:'°F' },
+      { label:'Level vs pool', value:'−4.8',  unit:'ft' },
+      { label:'Clarity',       value:'Clear', unit:'lower / stained upper' },
+      { label:'Bite',          value:'Steady', unit:'transitioning' },
+    ],
+    hotspots: [
+      { id:'1', name:'Buchanan Dam basin',     type:'hot',  coords:[30.749, -98.420], pill:'1. Buchanan Dam basin',     title:'Deep striper / hybrid water',        note:'Deepest part of the lake — stripers and hybrids hold over the river channel and bluff edges near the dam.', depth:'50–110 ft', tag:'Stripers' },
+      { id:'2', name:'Beaver Creek arm',       type:'good', coords:[30.835, -98.475], pill:'2. Beaver Creek arm',       title:'Crappie + largemouth shelter',       note:'Standing timber and brush piles hold crappie and largemouth, especially in spring and fall.',               depth:'10–25 ft',  tag:'Brush / timber' },
+      { id:'3', name:'Garrett Island',         type:'good', coords:[30.852, -98.443], pill:'3. Garrett Island',         title:'Main-lake point + hump',             note:'Classic mid-lake structure — white bass and stripers school here off the points; topwater first light.',     depth:'15–45 ft',  tag:'Schooling' },
+      { id:'4', name:'Council Creek',          type:'good', coords:[30.880, -98.448], pill:'4. Council Creek',          title:'Pre-spawn staging',                   note:'Creek mouth stages white bass before the run; catfish hold in the deeper channel through summer.',           depth:'10–30 ft',  tag:'White bass' },
+      { id:'5', name:'Colorado River arm',     type:'hot',  coords:[30.965, -98.475], pill:'5. Colorado River arm',     title:'White bass run · Jan–Apr',           note:'Primary white bass spawn run up the river. Small jigs, slabs, in-line spinners against current breaks.',     depth:'4–18 ft',   tag:'Spawn run' },
+      { id:'6', name:'Shaw Island flats',      type:'good', coords:[30.793, -98.405], pill:'6. Shaw Island flats',      title:'Largemouth / Guadalupe bass',         note:'Rocky points and laydowns off the island — soft plastics, crankbaits, and jerkbaits on wind-blown banks.',  depth:'6–22 ft',   tag:'Bass' },
+      { id:'7', name:'Cedar Point',            type:'good', coords:[30.804, -98.435], pill:'7. Cedar Point',            title:'Wind-blown rock',                     note:'Long tapering point that loads up on a south wind — bass push bait against the rocks late afternoon.',      depth:'8–28 ft',   tag:'Afternoon' },
+      { id:'8', name:'Silver Creek',           type:'hot',  coords:[30.910, -98.510], pill:'8. Silver Creek',           title:'Catfish channel',                     note:'Old river channel cuts through here — blue and channel cats on cut shad and prepared baits at night.',      depth:'20–55 ft',  tag:'Catfish' },
+    ],
+    ramps: [
+      { id:'A', name:'Black Rock Park',           coords:[30.836, -98.443] },
+      { id:'B', name:'Cedar Point Resort',        coords:[30.808, -98.428] },
+      { id:'C', name:'Burnet County Park',        coords:[30.762, -98.395] },
+      { id:'D', name:'Shaw Island access',        coords:[30.790, -98.400] },
+      { id:'E', name:'Canyon of the Eagles',      coords:[30.882, -98.430] },
+    ],
+    hazards: [
+      { name:'Submerged timber — upper arm', coords:[30.970, -98.485], label:'Timber field', note:'Old riverbed in the Colorado River arm is full of standing and submerged timber. Idle through unfamiliar water.' },
+      { name:'Low-water shelves',            coords:[30.860, -98.470], label:'Shallow shelves', note:'Beaver Creek and the islands have rocky shelves that get skinny at low pool — watch electronics.' },
+      { name:'Dam / power generation',       coords:[30.745, -98.418], label:'Dam caution',  note:'LCRA hydropower generation creates current and changes water levels. Heed posted no-wake/idle zones near the dam.' },
+      { name:'River-arm current',            coords:[30.950, -98.475], label:'River current', note:'Spring inflows can produce noticeable current and floating debris in the upper river arm.' },
+    ],
+    structures: [
+      { name:'Dam wall bluff',            coords:[30.752, -98.422], label:'Bluff wall' },
+      { name:'Garrett Island humps',      coords:[30.850, -98.440], label:'Humps + points' },
+      { name:'Beaver Creek timber',       coords:[30.838, -98.478], label:'Timber' },
+      { name:'Colorado channel ledge',    coords:[30.940, -98.480], label:'Channel ledge' },
+      { name:'Silver Creek drop',         coords:[30.908, -98.508], label:'Channel drop' },
+    ],
+    fishZones: [
+      { label:'1 Lower basin / dam',       className:'hot',  popup:'Deep-water basin near the dam. Stripers and hybrids over the channel; catfish on the bluffs.', center:[30.760, -98.420],
+        points:[[30.745,-98.435],[30.745,-98.405],[30.775,-98.400],[30.785,-98.420],[30.775,-98.440],[30.755,-98.445]] },
+      { label:'2 Mid-lake structure',      className:'good', popup:'Garrett Island, Cedar Point, and surrounding humps — main-lake schooling lane.', center:[30.825, -98.435],
+        points:[[30.795,-98.450],[30.810,-98.415],[30.840,-98.420],[30.860,-98.440],[30.840,-98.465],[30.810,-98.460]] },
+      { label:'3 Creek mouths',            className:'good', popup:'Beaver / Council Creek mouths — spring staging and fall feeding zones.', center:[30.870, -98.460],
+        points:[[30.855,-98.470],[30.870,-98.445],[30.890,-98.450],[30.895,-98.475],[30.880,-98.485],[30.860,-98.480]] },
+      { label:'4 Colorado River arm',      className:'hot',  popup:'White bass spawn run zone — Jan–Apr push uplake. Catfish year-round along the channel.', center:[30.965, -98.480],
+        points:[[30.935,-98.495],[30.945,-98.465],[30.985,-98.460],[31.000,-98.485],[30.985,-98.510],[30.945,-98.505]] },
+    ],
+    depthBands: [
+      { label:'Deep basin 80–125 ft',  center:[30.760, -98.420], color:'#123d5a', opacity:0.22, popup:'Deepest water — dam basin and adjacent river channel.',
+        points:[[30.740,-98.435],[30.740,-98.405],[30.780,-98.398],[30.790,-98.425],[30.775,-98.445],[30.750,-98.448]] },
+      { label:'Mid-depth 30–80 ft',    center:[30.840, -98.440], color:'#1f6f87', opacity:0.18, popup:'Main-lake structure depth — humps, points, channel ledges.',
+        points:[[30.795,-98.460],[30.815,-98.410],[30.860,-98.420],[30.880,-98.450],[30.855,-98.475],[30.810,-98.470]] },
+      { label:'Upper arm 5–25 ft',     center:[30.965, -98.475], color:'#66a7ad', opacity:0.18, popup:'River-arm shallows — productive seasonally; watch for timber and changing levels.',
+        points:[[30.930,-98.500],[30.945,-98.460],[31.000,-98.460],[31.010,-98.500],[30.985,-98.520],[30.945,-98.510]] },
+    ],
+    corridor: [[30.752,-98.420],[30.800,-98.428],[30.840,-98.438],[30.870,-98.450],[30.910,-98.470],[30.960,-98.480]],
+    patternGuide: 'Pattern guide: start the deep basin and dam wall at first light for stripers and hybrids, then work mid-lake structure (Garrett Island, Cedar Point) for schoolers and bass. In late winter and spring, run uplake into the Colorado River arm for the white bass spawn — Beaver and Council creeks stage fish on the way up.',
+    report: {
+      window: 'Last two weeks · Compiled May 23, 2026',
+      intro: 'White bass continue to dominate the Lake Buchanan reports as the spawn run wraps and fish slide back toward main-lake structure. Stripers and hybrids are deep in the lower basin, largemouth are on early-summer rock, and the catfish bite has been excellent on the river channel.',
+      species: [
+        { badge:'white', name:'White bass', paras:[
+          'Best bite of the week — schools transitioning from the Colorado River arm back toward main-lake humps and points around Garrett Island and Cedar Point.',
+          'Small slabs, in-line spinners, and 3" swimbaits in 12–25 ft producing limits. Birds working over schools mid-morning.',
+          'Some fish still mopping up in the upper river arm above Council Creek for anglers willing to navigate timber.',
+        ]},
+        { badge:'striper', name:'Striped bass / hybrids', paras:[
+          'Holding deep in the lower basin near Buchanan Dam — 50–90 ft over the old river channel. Slow bite but quality fish.',
+          'Vertical jigging spoons and live shad on downlines through suspended bait balls.',
+          'Best early and late; wind-driven low-light periods produce occasional surface activity over the deeper humps.',
+        ]},
+        { badge:'large', name:'Largemouth / Guadalupe bass', paras:[
+          'Solid early-summer pattern — fish on rocky points, secondary points, and bluff ends around Shaw Island and Cedar Point.',
+          'Wacky-rigged Senkos, jerkbaits, and Texas-rigged worms producing through low-light windows.',
+          'Guadalupe bass mixed in along the rockier banks on small crankbaits and spinnerbaits.',
+        ]},
+        { badge:'cat', name:'Catfish', paras:[
+          'Excellent on blues and channels along the river channel from Silver Creek down through the dam basin.',
+          'Cut shad, prepared baits, and live perch on rod-and-reel; juglines productive overnight along channel edges.',
+          'Trophy blues in the 30 lb+ range showing up for guides anchoring on deep ledges.',
+        ]},
+      ],
+      overall: [
+        'Lake level is holding within a few feet of pool with relatively clear water in the lower basin and mild stain in the upper river arm — typical late-spring conditions for Buchanan.',
+        'LCRA hydropower generation can shift the bite hour-to-hour, especially in the lower basin and near the dam. Local guides recommend checking generation schedules.',
+      ],
+    },
+  },
+};
+
+function makeRoutinePrompt(lakeKey) {
+  const lake = LAKES[lakeKey];
+  const speciesList = lakeKey === 'buchanan'
+    ? 'white bass, striped bass / hybrid striped bass, largemouth bass (and Guadalupe bass), and catfish (blue and channel)'
+    : 'striped bass, white bass, and largemouth bass';
+
+  const sources = lakeKey === 'buchanan'
+    ? [
+        'TPWD Lake Buchanan: https://tpwd.texas.gov/fishboat/fish/recreational/lakes/buchanan/',
+        'TPWD weekly freshwater: https://tpwd.texas.gov/fishboat/fish/action/reptform2.php?water=Freshwater&lake=allFresh',
+        'LCRA Highland Lakes lake levels: https://hydromet.lcra.org/full',
+        'Captain Experiences Lake Buchanan: https://captainexperiences.com/fishing-reports/locations/regions/lake-buchanan',
+        'FishingBooker Lake Buchanan: https://fishingbooker.com/blog/lake-buchanan-fishing/',
+        'Highland Lakes Fishing Report Facebook groups',
+        'Lake Buchanan striper and white bass guide pages (Bob Maindelle, Steve Niemoeller, etc.)',
+      ]
+    : [
+        'TPWD Canyon Lake: https://tpwd.texas.gov/fishboat/fish/recreational/lakes/canyon/',
+        'TPWD weekly freshwater: https://tpwd.texas.gov/fishboat/fish/action/reptform2.php?water=Freshwater&lake=allFresh',
+        'Captain Experiences: https://captainexperiences.com/fishing-reports/locations/regions/canyon-lake',
+        'FishingBooker: https://fishingbooker.com/blog/canyon-lake-fishing/',
+        'Fishbrain: https://fishbrain.com/fishing-waters/4DszPQ57/canyon-lake',
+        'Canyon Lake Fishing Report Facebook group: https://www.facebook.com/groups/456393869514955/',
+      ];
+
+  const buchananExtras = lakeKey === 'buchanan'
+    ? `\nLake Buchanan-specific notes:\n- Buchanan is the top reservoir in the LCRA Highland Lakes chain. Lake level fluctuates with hydropower releases — check LCRA hydromet data.\n- The Colorado River arm above Council Creek is the primary white bass spawn run corridor (Jan–Apr).\n- Distinguish white bass from hybrid striped bass and pure striped bass — Buchanan has all three.\n- Guadalupe bass coexist with largemouth on the rockier shorelines and creek arms.\n`
+    : '';
+
+  return `Generate a ${lake.name}, Texas fishing report for the past two weeks.
+
+Requirements:
+1. Focus on ${speciesList}.
+2. Search for the most recent ${lake.name}, Texas fishing information from official, guide, community, and social sources.
+3. Prefer Texas Parks & Wildlife and lake-specific guide reports first, then supplement with community or social sources.
+4. Extract only information that is clearly about ${lake.name}, Texas (not other lakes with similar names).
+5. Summarize the latest conditions, productive patterns, depth/structure, and effective baits or techniques.
+6. Note where sources agree and where evidence is weaker or more anecdotal.
+7. Produce:
+   - a concise summary section
+   - one subsection per target species
+   - an overall conditions section (including water level and clarity)
+   - a short source log
+8. Save the result as markdown in output/${lake.key}-fishing-report.md
+9. Also create a small embeddable HTML snippet with a "Refresh report" button placeholder.
+10. Keep the report as a separate file so it can be merged into the map UI later.
+
+Quality bar:
+- Use the last two weeks when possible.
+- If a source is older or seasonal background rather than truly recent, label it as background context.
+- Do not invent exact water temperatures, depths, or catch rates unless a source supports them.
+- Distinguish source-backed observations from inference.
+${buchananExtras}
+Preferred sources:
+${sources.map(s => '- ' + s).join('\n')}`;
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Lake outline from OpenStreetMap (Overpass)
+// ─────────────────────────────────────────────────────────────────
+
+const OUTLINE_CACHE = {};
+
+async function fetchLakeOutline(lake) {
+  if (OUTLINE_CACHE[lake.key]) return OUTLINE_CACHE[lake.key];
+  const [lat, lon] = lake.center;
+  const query = `[out:json][timeout:25];
+(
+  relation["natural"="water"]["name"="${lake.name}"](around:15000,${lat},${lon});
+  way["natural"="water"]["name"="${lake.name}"](around:15000,${lat},${lon});
+);
+out body geom;
+>;
+out skel qt;`;
+  try {
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      body: 'data=' + encodeURIComponent(query),
+    });
+    if (!res.ok) throw new Error('overpass ' + res.status);
+    const data = await res.json();
+    if (typeof osmtogeojson === 'undefined') throw new Error('osmtogeojson missing');
+    const geo = osmtogeojson(data);
+    // Keep only polygon-y features
+    geo.features = geo.features.filter(f =>
+      f.geometry && (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon')
+    );
+    OUTLINE_CACHE[lake.key] = geo;
+    return geo;
+  } catch (e) {
+    console.warn('Lake outline fetch failed:', e);
+    return null;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────
+// App
+// ─────────────────────────────────────────────────────────────────
+
+function App() {
+  const mapEl = useRef(null);
+  const mapRef = useRef(null);
+  const markersByIdRef = useRef({});
+  const [lakeKey, setLakeKey] = useState('canyon');
+  const [activeId, setActiveId] = useState(null);
+  const [theme, setTheme] = useState(
+    typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  );
+  const [refreshOpen, setRefreshOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [lakeMenuOpen, setLakeMenuOpen] = useState(false);
+
+  const lake = LAKES[lakeKey];
+  const routinePrompt = makeRoutinePrompt(lakeKey);
+
+  useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
+
+  // Close lake menu on outside click
+  useEffect(() => {
+    if (!lakeMenuOpen) return;
+    const handler = (e) => {
+      if (!e.target.closest('.lake-switch')) setLakeMenuOpen(false);
+    };
+    document.addEventListener('click', handler);
+    return () => document.removeEventListener('click', handler);
+  }, [lakeMenuOpen]);
+
+  // Initialize / rebuild map when lake changes
+  useEffect(() => {
+    if (mapRef.current) {
+      mapRef.current.remove();
+      mapRef.current = null;
+      markersByIdRef.current = {};
+    }
+    setActiveId(null);
+
+    const map = L.map(mapEl.current, { zoomControl: true }).setView(lake.center, lake.zoom);
+    mapRef.current = map;
+
+    const baseMap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+    const satMap = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19, attribution: 'Imagery &copy; Esri, Maxar'
+    });
+
+    const lakeOutlineLayer = L.layerGroup().addTo(map);
+    const fishingZonesLayer = L.layerGroup().addTo(map);
+    const structureLayer = L.layerGroup();
+    const hazardsLayer = L.layerGroup();
+    const hotSpotsLayer = L.layerGroup().addTo(map);
+    const rampsLayer = L.layerGroup().addTo(map);
+    const corridorLayer = L.layerGroup().addTo(map);
+
+    // Fetch and draw the real lake outline (OSM)
+    fetchLakeOutline(lake).then(geo => {
+      if (!geo || mapRef.current !== map) return;
+      const outline = L.geoJSON(geo, {
+        style: { color: '#01696f', weight: 2, opacity: 0.85, fillColor: '#4cc9f0', fillOpacity: 0.08 },
+        interactive: false,
+      }).addTo(lakeOutlineLayer);
+      try { map.fitBounds(outline.getBounds(), { padding: [24, 24], maxZoom: lake.zoom + 1 }); } catch (e) {}
+    });
+
+    lake.hotspots.forEach(s => {
+      const cls = s.type === 'hot' ? 'hot pulse' : 'good';
+      const icon = L.divIcon({
+        className:'custom-div-icon',
+        html:`<div class="spot-pin ${cls}">${s.id}</div>`,
+        iconSize:[20,20], iconAnchor:[10,10],
+      });
+      const m = L.marker(s.coords, { icon }).addTo(hotSpotsLayer)
+        .bindPopup(`<strong>${s.name}</strong><div class="pmeta">${s.tag} · ${s.depth}</div>${s.note}`);
+      m.on('click', () => setActiveId(s.id));
+      markersByIdRef.current[s.id] = m;
+    });
+
+    lake.ramps.forEach(r => {
+      const icon = L.divIcon({
+        className:'custom-div-icon',
+        html:`<div class="ramp-pin">${r.id}</div>`,
+        iconSize:[18,18], iconAnchor:[9,9],
+      });
+      L.marker(r.coords, { icon }).addTo(rampsLayer)
+        .bindPopup(`<strong>${r.name}</strong><div class="pmeta">Boat ramp</div>`);
+    });
+
+    L.polyline(lake.corridor, { color:'#01696f', weight:4, opacity:.7, dashArray:'8 8' })
+      .addTo(corridorLayer)
+      .bindPopup('Seasonal search corridor.');
+
+    // Fish zones: small color-coded circles at the zone center (no fake polygons)
+    lake.fishZones.forEach(z => {
+      const color = z.className === 'hot' ? '#d97706' : '#01696f';
+      L.circleMarker(z.center, {
+        radius: 14,
+        color, fillColor: color,
+        fillOpacity: z.className === 'hot' ? 0.35 : 0.25,
+        weight: 2, opacity: 0.95,
+      }).addTo(fishingZonesLayer).bindPopup(`<strong>${z.label}</strong>${z.popup}`);
+      L.marker(z.center, {
+        interactive: false,
+        icon: L.divIcon({ className:'', html:`<div class="zone-label ${z.className}">${z.label}</div>`, iconSize:null, iconAnchor:[-18, -6] })
+      }).addTo(fishingZonesLayer);
+    });
+
+    lake.structures.forEach(s => {
+      L.marker(s.coords, {
+        icon: L.divIcon({ className:'', html:'<div class="structure-icon">◆</div>', iconSize:[26,26], iconAnchor:[13,13] })
+      }).addTo(structureLayer).bindPopup(`<strong>${s.name}</strong><div class="pmeta">Structure</div>`);
+      L.marker([s.coords[0]+.002, s.coords[1]+.002], {
+        interactive:false,
+        icon: L.divIcon({ className:'', html:`<div class="map-callout structure">${s.label}</div>`, iconSize:null, iconAnchor:[0,14] })
+      }).addTo(structureLayer);
+    });
+
+    lake.hazards.forEach(h => {
+      L.marker(h.coords, {
+        icon: L.divIcon({ className:'', html:'<div class="hazard-icon">!</div>', iconSize:[28,28], iconAnchor:[14,14] })
+      }).addTo(hazardsLayer).bindPopup(`<strong>${h.name}</strong><div class="pmeta">Caution</div>${h.note}`);
+      L.marker([h.coords[0]+.002, h.coords[1]+.002], {
+        interactive:false,
+        icon: L.divIcon({ className:'', html:`<div class="map-callout hazard">${h.label}</div>`, iconSize:null, iconAnchor:[0,14] })
+      }).addTo(hazardsLayer);
+    });
+
+    L.control.layers(
+      { 'OpenStreetMap': baseMap, 'Satellite': satMap },
+      {
+        'Lake outline (OSM)': lakeOutlineLayer,
+        'Fishing zones': fishingZonesLayer,
+        'Hot spots': hotSpotsLayer,
+        'Boat ramps': rampsLayer,
+        'Seasonal corridor': corridorLayer,
+        'Structure cues': structureLayer,
+        'Hazards / cautions': hazardsLayer,
+      },
+      { collapsed:false }
+    ).addTo(map);
+
+    return () => {
+      if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
+    };
+  }, [lakeKey]);
+
+  const flyToSpot = useCallback((s) => {
+    setActiveId(s.id);
+    const map = mapRef.current; if (!map) return;
+    map.flyTo(s.coords, 14, { duration: 1.1 });
+    const m = markersByIdRef.current[s.id];
+    if (m) setTimeout(() => m.openPopup(), 700);
+  }, []);
+
+  const copyPrompt = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(routinePrompt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch (e) {}
+  }, [routinePrompt]);
+
+  const openInClaude = useCallback(() => {
+    const url = `https://claude.ai/new?q=${encodeURIComponent(routinePrompt)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }, [routinePrompt]);
+
+  return (
+    <div className="wrap">
+      <div className="top">
+        <div className="title">
+          <h1>
+            <span className="lake-switch">
+              <button
+                className="lake-trigger"
+                aria-expanded={lakeMenuOpen}
+                onClick={(e) => { e.stopPropagation(); setLakeMenuOpen(o => !o); }}
+              >
+                {lake.name}
+                <span className="caret">▾</span>
+              </button>
+              {lakeMenuOpen && (
+                <div className="lake-menu" onClick={(e) => e.stopPropagation()}>
+                  {Object.values(LAKES).map(L => (
+                    <button
+                      key={L.key}
+                      className={`lake-option ${L.key === lakeKey ? 'active' : ''}`}
+                      onClick={() => { setLakeKey(L.key); setLakeMenuOpen(false); }}
+                    >
+                      <span>{L.name}</span>
+                      <span className="meta">{L.region.split('·')[0].trim()}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </span>
+            <span style={{ fontSize:'.6em', color:'var(--color-text-muted)', marginLeft:'.5rem', fontFamily:'var(--font-body)', fontWeight:400 }}>
+              striper map
+            </span>
+          </h1>
+          <p>{lake.blurb}</p>
+          <div className="conditions-row">
+            {lake.conditions.map((c, i) => (
+              <div key={i} className="cond">
+                <div className="cond-label">{c.label}</div>
+                <div className="cond-value">{c.value}<span>{c.unit}</span></div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <button className="btn" aria-label="Switch theme" onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}>
+          {theme === 'dark' ? '☀' : '◐'}
+        </button>
+      </div>
+
+      <div className="grid">
+        <section className="panel map-panel">
+          <div id="map" ref={mapEl} style={{ height: '78vh', minHeight: 520 }}></div>
+          <div className="footer-note">{lake.patternGuide}</div>
+        </section>
+
+        <section className="panel spots-section">
+          <div className="spots-head">
+            <h2>Priority spots</h2>
+            <div className="legend">
+              <span><span className="dot hot"></span>Highest-confidence zone</span>
+              <span><span className="dot good"></span>Consistent supporting zone</span>
+              <span><span className="dot access"></span>Useful access / launch</span>
+            </div>
+          </div>
+          <div className="spots-grid">
+            {lake.hotspots.map(s => (
+              <div key={s.id} className={`card ${activeId === s.id ? 'active' : ''}`} onClick={() => flyToSpot(s)}>
+                <div className={`pill ${s.type === 'hot' ? 'hot' : ''}`}>{s.pill}</div>
+                <h3>{s.title}</h3>
+                <p className="small">{s.note}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <section className="panel report">
+        <div className="report-head">
+          <h2>{lake.name} fishing report</h2>
+          <div style={{ display:'flex', alignItems:'center', gap:'1rem', flexWrap:'wrap' }}>
+            <span className="stamp">{lake.report.window}</span>
+            <button className="refresh-btn" onClick={() => setRefreshOpen(true)}>
+              ⟳ Generate new fishing report <span className="arrow">→</span>
+            </button>
+          </div>
+        </div>
+        <p className="report-intro">{lake.report.intro}</p>
+
+        <div className="species-grid" style={{ gridTemplateColumns: `repeat(${Math.min(lake.report.species.length, 4)}, 1fr)` }}>
+          {lake.report.species.map((sp, i) => (
+            <div key={i} className="species">
+              <div className="species-head">
+                <div className={`species-badge ${sp.badge}`}>{sp.name[0]}</div>
+                <h3>{sp.name}</h3>
+              </div>
+              {sp.paras.map((p, j) => <p key={j}>{p}</p>)}
+            </div>
+          ))}
+        </div>
+
+        <div className="overall">
+          <h3>Overall conditions</h3>
+          {lake.report.overall.map((p, i) => <p key={i}>{p}</p>)}
+        </div>
+      </section>
+
+      {refreshOpen && (
+        <div className="modal-overlay" onClick={() => setRefreshOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3>Generate new {lake.name} fishing report</h3>
+              <button className="modal-close" onClick={() => setRefreshOpen(false)} aria-label="Close">×</button>
+            </div>
+            <div className="modal-body">
+              <p>
+                Runs the {lake.name} report routine — Claude searches TPWD, guide pages, and community sources for the
+                last two weeks of activity, then writes a fresh <code>{lake.key}-fishing-report.md</code> you can paste back into this page.
+              </p>
+              <p>Open in Claude, or copy the prompt and paste it into your Claude Code session:</p>
+              <div className="prompt-box">{routinePrompt}</div>
+            </div>
+            <div className="modal-actions">
+              <button className="action-btn primary" onClick={openInClaude}>↗ Open in Claude</button>
+              <button className="action-btn" onClick={copyPrompt}>
+                {copied ? '✓ Copied' : '⎘ Copy prompt'}
+              </button>
+              <button className="action-btn" onClick={() => setRefreshOpen(false)}>Close</button>
+              {copied && <span className="ok-flag">Paste into Claude Code to run the routine.</span>}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
